@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>🚗 Lava-Rápido Tycoon</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+
+    /* ===== BUBBLES ===== */
+    @keyframes bubbleFloat {
+      0% { transform: translateY(0) scale(1); opacity: 0.7; }
+      50% { opacity: 1; }
+      100% { transform: translateY(-120px) scale(0.3); opacity: 0; }
+    }
+    @keyframes bubbleFloat2 {
+      0% { transform: translateY(0) translateX(0) scale(1); opacity: 0.5; }
+      50% { transform: translateY(-60px) translateX(15px) scale(0.8); opacity: 0.8; }
+      100% { transform: translateY(-130px) translateX(-10px) scale(0.2); opacity: 0; }
+    }
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(255,255,255,0.1));
+      border: 1px solid rgba(255,255,255,0.3);
+      pointer-events: none;
+    }
+
+    /* ===== WATER / WASH ===== */
+    @keyframes wash-wobble {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      25% { transform: scale(1.05) rotate(-2deg); }
+      50% { transform: scale(1.08) rotate(0deg); }
+      75% { transform: scale(1.05) rotate(2deg); }
+    }
+    @keyframes water-shine {
+      0% { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @keyframes ripple {
+      0% { transform: scale(0); opacity: 0.5; }
+      100% { transform: scale(4); opacity: 0; }
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes foam-drift {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(8px); }
+    }
+
+    .wash-active { animation: wash-wobble 1s ease-in-out infinite; }
+    .slide-down { animation: slideDown 0.35s ease-out; }
+
+    .water-btn {
+      background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 50%, #22d3ee 100%);
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 15px rgba(14, 165, 233, 0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    .water-btn:hover {
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.5), inset 0 1px 0 rgba(255,255,255,0.3);
+      transform: translateY(-1px);
+    }
+    .water-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 2px 8px rgba(14, 165, 233, 0.3);
+    }
+    .water-btn .shine {
+      position: absolute;
+      top: 0; left: -100%; width: 60%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      animation: water-shine 3s ease-in-out infinite;
+    }
+    .water-btn .ripple-effect {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+      animation: ripple 0.6s linear forwards;
+      pointer-events: none;
+    }
+
+    /* ===== PROGRESS BAR ===== */
+    .water-progress {
+      background: linear-gradient(90deg, #0ea5e9, #06b6d4, #22d3ee);
+      transition: width 0.1s linear;
+      position: relative;
+      overflow: hidden;
+    }
+    .water-progress::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -50%; width: 50%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+      animation: water-shine 2s linear infinite;
+    }
+
+    /* ===== CARDS ===== */
+    .upgrade-card {
+      transition: all 0.15s ease;
+      border-left: 3px solid transparent;
+    }
+    .upgrade-card:hover {
+      transform: translateX(2px);
+    }
+    .btn-buy {
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-buy:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.1);
+    }
+    .btn-buy:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .btn-buy:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    /* ===== TABS ===== */
+    .tab-btn {
+      transition: all 0.2s ease;
+      border-bottom: 2px solid transparent;
+      position: relative;
+    }
+    .tab-btn.active {
+      color: #0ea5e9;
+      border-bottom-color: #0ea5e9;
+      font-weight: 600;
+    }
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -2px; left: 20%; right: 20%;
+      height: 2px;
+      background: #0ea5e9;
+      border-radius: 2px;
+    }
+
+    /* ===== SLOT ===== */
+    .car-slot {
+      background: linear-gradient(180deg, rgba(14,165,233,0.05) 0%, rgba(6,182,212,0.08) 100%);
+      border: 1px solid rgba(14,165,233,0.2);
+      transition: all 0.2s ease;
+    }
+    .car-slot.washing {
+      background: linear-gradient(180deg, rgba(14,165,233,0.1) 0%, rgba(6,182,212,0.15) 100%);
+      border-color: rgba(14,165,233,0.4);
+      box-shadow: 0 0 12px rgba(14,165,233,0.1);
+    }
+    .car-slot.done {
+      background: linear-gradient(180deg, rgba(34,197,94,0.08) 0%, rgba(34,197,94,0.12) 100%);
+      border-color: rgba(34,197,94,0.4);
+      box-shadow: 0 0 12px rgba(34,197,94,0.1);
+    }
+    .car-slot.empty {
+      background: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 8px,
+        rgba(14,165,233,0.03) 8px,
+        rgba(14,165,233,0.03) 16px
+      );
+      border: 1px dashed rgba(14,165,233,0.2);
+    }
+
+    /* ===== NOTIFICATION ===== */
+    .toast {
+      animation: slideDown 0.35s ease-out;
+      backdrop-filter: blur(8px);
+    }
+
+    /* ===== SCROLLBAR ===== */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(14,165,233,0.3); border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0 select-none" style="min-height:100vh;">
+
+  <!-- ============ HEADER ============ -->
+  <div class="sticky top-0 z-50" style="background: linear-gradient(135deg, #0c4a6e 0%, #0369a1 40%, #0ea5e9 100%);">
+    <!-- Floating bubbles in header -->
+    <div id="headerBubbles" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+    <div class="relative px-4 py-3">
+      <div class="flex items-center justify-between max-w-2xl mx-auto">
+        <div>
+          <h1 class="text-lg font-bold text-white flex items-center gap-2">
+            <span style="font-size:1.4em;">💧</span> Lava-Rápido Tycoon
+          </h1>
+          <p class="text-xs text-sky-200" id="levelLabel">Nível 1 — Lavador Iniciante</p>
+        </div>
+        <div class="text-right">
+          <div class="text-lg font-bold text-emerald-300 drop-shadow" id="moneyDisplay">R$ 0,00</div>
+          <div class="text-xs text-sky-200" id="incomeRate">R$ 0/s</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MAIN ============ -->
+  <div class="max-w-2xl mx-auto p-4 pb-24 space-y-4">
+
+    <!-- PARKING LOT -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm"
+         style="border-top: 3px solid #0ea5e9;">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-sm font-semibold flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-sky-500"></span>
+          Estacionamento
+        </span>
+        <span class="text-xs text-[var(--muted-foreground)] bg-sky-500/10 px-2 py-0.5 rounded-full" id="lotInfo">2 vagas</span>
+      </div>
+      <div id="carSlots" class="grid grid-cols-2 gap-3"></div>
+    </div>
+
+    <!-- WASH BUTTON -->
+    <button id="washBtn" onclick="manualWash()"
+      class="water-btn w-full py-4 rounded-2xl font-bold text-lg text-white relative overflow-hidden">
+      <span class="shine"></span>
+      <span class="relative z-10 flex items-center justify-center gap-2">
+        <span style="font-size:1.3em;">🧽</span>
+        Lavar Carro — R$ <span id="washReward">2,00</span>
+      </span>
+    </button>
+
+    <!-- TABS -->
+    <div class="flex border-b border-[var(--border)] gap-0.5">
+      <button onclick="switchTab('upgrades')" id="tab-upgrades" class="tab-btn active flex-1 px-3 py-2.5 text-sm text-center">🔧 Melhorias</button>
+      <button onclick="switchTab('staff')" id="tab-staff" class="tab-btn flex-1 px-3 py-2.5 text-sm text-center text-[var(--muted-foreground)]">👷 Equipe</button>
+      <button onclick="switchTab('expand')" id="tab-expand" class="tab-btn flex-1 px-3 py-2.5 text-sm text-center text-[var(--muted-foreground)]">🏗️ Expansão</button>
+      <button onclick="switchTab('stats')" id="tab-stats" class="tab-btn flex-1 px-3 py-2.5 text-sm text-center text-[var(--muted-foreground)]">📊 Stats</button>
+    </div>
+
+    <!-- TAB CONTENT -->
+    <div id="content-upgrades" class="space-y-2"></div>
+    <div id="content-staff" class="space-y-2 hidden"></div>
+    <div id="content-expand" class="space-y-2 hidden"></div>
+    <div id="content-stats" class="space-y-3 hidden"></div>
+  </div>
+
+  <!-- NOTIFICATIONS -->
+  <div id="notifications" class="fixed bottom-4 right-4 space-y-2 z-50 max-w-xs"></div>
+
+<script>
+// ===================== HEADER BUBBLES =====================
+function spawnHeaderBubbles() {
+  const container = document.getElementById('headerBubbles');
+  for (let i = 0; i < 8; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const size = 4 + Math.random() * 10;
+    b.style.width = size + 'px';
+    b.style.height = size + 'px';
+    b.style.left = (Math.random() * 100) + '%';
+    b.style.bottom = '-10px';
+    b.style.animation = `${Math.random() > 0.5 ? 'bubbleFloat' : 'bubbleFloat2'} ${3 + Math.random() * 4}s ease-in-out infinite`;
+    b.style.animationDelay = (Math.random() * 5) + 's';
+    container.appendChild(b);
+  }
+}
+spawnHeaderBubbles();
+
+// ===================== RIPPLE EFFECT =====================
+document.getElementById('washBtn').addEventListener('click', function(e) {
+  const rect = this.getBoundingClientRect();
+  const ripple = document.createElement('span');
+  ripple.className = 'ripple-effect';
+  const size = Math.max(rect.width, rect.height);
+  ripple.style.width = ripple.style.height = size + 'px';
+  ripple.style.left = (e.clientX - rect.left - size/2) + 'px';
+  ripple.style.top = (e.clientY - rect.top - size/2) + 'px';
+  this.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 600);
+});
+
+// ===================== GAME STATE =====================
+const state = {
+  money: 0,
+  totalEarned: 0,
+  carsWashed: 0,
+  washReward: 2,
+  washSpeed: 1,
+  autoWashRate: 0,
+  slots: 2,
+  maxSlots: 2,
+  activeWashes: [],
+  employees: 0,
+  upgrades: { sponge: 0, pressure: 0, wax: 0, sign: 0 },
+  locations: 1,
+  locationMultiplier: 1,
+  milestones: [],
+  level: 1,
+};
+
+// ===================== DEFINITIONS =====================
+const upgradesDef = {
+  sponge: {
+    name: "Esponja Premium",
+    icon: "🧽",
+    desc: "Aumenta o valor por lavagem",
+    baseCost: 50, costMult: 2.2, maxLevel: 20,
+    color: "#0ea5e9",
+    effect: (lvl) => `+R$ ${(lvl * 1.5).toFixed(2)}/carro`,
+    apply: (lvl) => { state.washReward = 2 + lvl * 1.5; }
+  },
+  pressure: {
+    name: "Lavadora Pressurizada",
+    icon: "💦",
+    desc: "Aumenta a velocidade de lavagem",
+    baseCost: 80, costMult: 2.4, maxLevel: 15,
+    color: "#06b6d4",
+    effect: (lvl) => `${(1 + lvl * 0.15).toFixed(2)}x velocidade`,
+    apply: (lvl) => { state.washSpeed = 1 + lvl * 0.15; }
+  },
+  wax: {
+    name: "Cera Especial",
+    icon: "✨",
+    desc: "Serviço premium — bônus de 25% por nível",
+    baseCost: 250, costMult: 2.6, maxLevel: 10,
+    color: "#f59e0b",
+    effect: (lvl) => `+${(lvl * 25)}% bônus`,
+    apply: (lvl) => {}
+  },
+  sign: {
+    name: "Placa Luminosa",
+    icon: "📢",
+    desc: "Atrai clientes com carros mais caros",
+    baseCost: 500, costMult: 3.0, maxLevel: 8,
+    color: "#ef4444",
+    effect: (lvl) => `Clientes ${lvl > 0 ? 'VIP ' + lvl : 'normais'}`,
+    apply: (lvl) => {}
+  }
+};
+
+const staffDef = {
+  worker: {
+    name: "Lavador", icon: "👷",
+    desc: "Lava carros automaticamente (1 carro a cada 10s)",
+    baseCost: 150, costMult: 1.9, maxLevel: 15,
+    color: "#22c55e",
+    effect: (lvl) => `${lvl} lavador(es) — ${(lvl * 0.1).toFixed(1)} carros/s`,
+  },
+  manager: {
+    name: "Gerente", icon: "👔",
+    desc: "Aumenta a eficiência dos lavadores em 20%",
+    baseCost: 1000, costMult: 3.0, maxLevel: 5,
+    color: "#8b5cf6",
+    effect: (lvl) => `+${lvl * 20}% eficiência`,
+  },
+};
+
+const expandDef = {
+  slot: {
+    name: "Nova Vaga", icon: "🅿️",
+    desc: "Adiciona uma vaga no estacionamento",
+    baseCost: 120, costMult: 2.3, maxLevel: 8,
+    color: "#f97316",
+    effect: (lvl) => `${2 + lvl} vagas total`,
+  },
+  location: {
+    name: "Nova Filial", icon: "🏢",
+    desc: "Abre uma nova unidade — multiplica ganhos!",
+    baseCost: 5000, costMult: 5.0, maxLevel: 5,
+    color: "#ec4899",
+    effect: (lvl) => `${1 + lvl} unidade(s) — ${1 + lvl}x ganhos`,
+  },
+};
+
+const levelTitles = [
+  "Lavador Iniciante", "Lavador Esforçado", "Dono de Lava-Rápido", "Lava-Rápido Popular",
+  "Rede de Lava-Rápidos", "Império da Lavagem", "Magnata dos Carros", "Lenda do Lava-Rápido",
+];
+const levelThresholds = [0, 200, 1500, 6000, 25000, 80000, 300000, 1000000];
+const carEmojis = ["🚗", "🚙", "🚕", "🏎️", "🚐", "🚎", "🚑", "🚒", "🛻", "🚜"];
+
+// ===================== UTILITY =====================
+function fmt(val) {
+  return val.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+function getCost(base, mult, lvl) {
+  return Math.floor(base * Math.pow(mult, lvl));
+}
+function getReward() {
+  return state.washReward * (1 + state.upgrades.wax * 0.25) * (1 + state.upgrades.sign * 0.2) * state.locations;
+}
+function getAutoRate() {
+  return state.employees * 0.1 * (1 + (staffDef.manager.currentLevel || 0) * 0.20) * state.washSpeed;
+}
+
+function notify(msg, type = 'success') {
+  const container = document.getElementById('notifications');
+  const el = document.createElement('div');
+  const styles = {
+    success: 'background:linear-gradient(135deg,#0ea5e9,#06b6d4);',
+    info: 'background:linear-gradient(135deg,#0369a1,#0ea5e9);',
+    milestone: 'background:linear-gradient(135deg,#f59e0b,#eab308); color:#000;',
+  };
+  el.className = 'toast px-4 py-2.5 rounded-xl text-sm font-medium text-white shadow-lg';
+  el.style.cssText = styles[type] || styles.info;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; }, 2500);
+  setTimeout(() => el.remove(), 2800);
+}
+
+// ===================== RENDER: ITEM CARD =====================
+function makeCard(icon, name, level, maxLvl, desc, effectText, cost, canBuy, isMaxed, color, onClick) {
+  const el = document.createElement('div');
+  el.className = 'upgrade-card bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5';
+  el.style.borderLeftColor = color;
+  el.innerHTML = `
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg flex items-center justify-center text-xl flex-shrink-0"
+           style="background:${color}15;">${icon}</div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-sm">${name}</span>
+          <span class="text-xs px-1.5 py-0.5 rounded-full" style="background:${color}20; color:${color};">Nv.${level}${maxLvl ? '/'+maxLvl : ''}</span>
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${desc}</div>
+        <div class="text-xs mt-1 font-medium" style="color:${color};">${effectText}</div>
+      </div>
+      <button class="btn-buy px-3.5 py-2 rounded-xl text-sm font-semibold text-white flex-shrink-0"
+              style="background:${canBuy ? color : 'var(--border)'}; color:${canBuy ? '#fff' : 'var(--muted-foreground)'};"
+              ${canBuy ? '' : 'disabled'}
+              onclick="${onClick}">
+        ${isMaxed ? '✓ MAX' : 'R$ ' + fmt(cost)}
+      </button>
+    </div>
+  `;
+  return el;
+}
+
+// ===================== RENDERING =====================
+function renderSlots() {
+  const container = document.getElementById('carSlots');
+  container.innerHTML = '';
+  const cols = state.maxSlots <= 3 ? state.maxSlots : Math.min(state.maxSlots, 4);
+  container.className = `grid grid-cols-${cols} gap-3`;
+
+  for (let i = 0; i < state.maxSlots; i++) {
+    const slot = document.createElement('div');
+    const wash = state.activeWashes[i];
+
+    if (wash) {
+      const pct = Math.min(100, wash.progress);
+      const isDone = pct >= 100;
+      slot.className = `car-slot ${isDone ? 'done' : 'washing'} rounded-xl p-3 text-center`;
+      slot.innerHTML = `
+        <div class="text-2xl mb-1.5 ${isDone ? '' : 'wash-active'}">${wash.emoji || '🚗'}</div>
+        <div class="w-full rounded-full h-2 mb-1.5" style="background:rgba(14,165,233,0.15);">
+          <div class="water-progress h-2 rounded-full" style="width:${pct}%; ${isDone ? 'background:linear-gradient(90deg,#22c55e,#4ade80);' : ''}"></div>
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)] font-medium">${isDone ? '✅ Pronto!' : '💦 ' + Math.floor(pct) + '%'}</div>
+        <div class="text-xs font-bold mt-0.5" style="color:#22c55e;">R$ ${fmt(wash.reward)}</div>
+      `;
+    } else {
+      slot.className = 'car-slot empty rounded-xl p-3 text-center';
+      slot.innerHTML = `
+        <div class="text-2xl mb-1.5 opacity-30">🅿️</div>
+        <div class="text-xs text-[var(--muted-foreground)] opacity-50">Vaga livre</div>
+      `;
+    }
+    container.appendChild(slot);
+  }
+  const washing = state.activeWashes.filter(w => w && w.progress < 100).length;
+  document.getElementById('lotInfo').textContent = `${state.maxSlots} vagas · ${washing} lavando`;
+}
+
+function renderUpgrades() {
+  const c = document.getElementById('content-upgrades');
+  c.innerHTML = '';
+  for (const [key, def] of Object.entries(upgradesDef)) {
+    const lvl = state.upgrades[key];
+    const cost = getCost(def.baseCost, def.costMult, lvl);
+    const maxed = lvl >= def.maxLevel;
+    c.appendChild(makeCard(def.icon, def.name, lvl, def.maxLevel, def.desc, def.effect(lvl), cost, state.money >= cost && !maxed, maxed, def.color, `buyUpgrade('${key}')`));
+  }
+}
+
+function renderStaff() {
+  const c = document.getElementById('content-staff');
+  c.innerHTML = '';
+  // Worker
+  const wCost = getCost(staffDef.worker.baseCost, staffDef.worker.costMult, state.employees);
+  const wMax = state.employees >= staffDef.worker.maxLevel;
+  c.appendChild(makeCard(staffDef.worker.icon, staffDef.worker.name, state.employees, staffDef.worker.maxLevel, staffDef.worker.desc, staffDef.worker.effect(state.employees), wCost, state.money >= wCost && !wMax, wMax, staffDef.worker.color, "buyWorker()"));
+  // Manager
+  if (!staffDef.manager.currentLevel) staffDef.manager.currentLevel = 0;
+  const mLvl = staffDef.manager.currentLevel;
+  const mCost = getCost(staffDef.manager.baseCost, staffDef.manager.costMult, mLvl);
+  const mMax = mLvl >= staffDef.manager.maxLevel;
+  const mCanBuy = state.money >= mCost && !mMax && state.employees >= 1;
+  const mCard = makeCard(staffDef.manager.icon, staffDef.manager.name, mLvl, staffDef.manager.maxLevel, staffDef.manager.desc, staffDef.manager.effect(mLvl), mCost, mCanBuy, mMax, staffDef.manager.color, "buyManager()");
+  if (state.employees < 1) {
+    const warn = document.createElement('div');
+    warn.className = 'text-xs px-3 pb-2';
+    warn.style.color = '#f97316';
+    warn.textContent = '⚠️ Precisa de pelo menos 1 lavador';
+    mCard.appendChild(warn);
+  }
+  c.appendChild(mCard);
+}
+
+function renderExpand() {
+  const c = document.getElementById('content-expand');
+  c.innerHTML = '';
+  // Slot
+  const sLvl = state.maxSlots - 2;
+  const sCost = getCost(expandDef.slot.baseCost, expandDef.slot.costMult, sLvl);
+  const sMax = sLvl >= expandDef.slot.maxLevel;
+  c.appendChild(makeCard(expandDef.slot.icon, expandDef.slot.name, state.maxSlots, 2 + expandDef.slot.maxLevel, expandDef.slot.desc, expandDef.slot.effect(sLvl + 1), sCost, state.money >= sCost && !sMax, sMax, expandDef.slot.color, "buySlot()"));
+  // Location
+  const lLvl = state.locations - 1;
+  const lCost = getCost(expandDef.location.baseCost, expandDef.location.costMult, lLvl);
+  const lMax = lLvl >= expandDef.location.maxLevel;
+  c.appendChild(makeCard(expandDef.location.icon, expandDef.location.name, state.locations, 1 + expandDef.location.maxLevel, expandDef.location.desc, expandDef.location.effect(lLvl + 1), lCost, state.money >= lCost && !lMax, lMax, expandDef.location.color, "buyLocation()"));
+}
+
+function renderStats() {
+  const c = document.getElementById('content-stats');
+  const autoRate = getAutoRate();
+  const reward = getReward();
+  const perSec = autoRate * reward;
+
+  const statBox = (label, value, color) => `
+    <div class="rounded-xl p-3 text-center" style="background:${color}08; border:1px solid ${color}20;">
+      <div class="text-xs text-[var(--muted-foreground)]">${label}</div>
+      <div class="font-bold text-sm mt-1" style="color:${color};">${value}</div>
+    </div>`;
+
+  c.innerHTML = `
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <h3 class="font-semibold text-sm flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span> Estatísticas
+      </h3>
+      <div class="grid grid-cols-2 gap-2.5 text-sm">
+        ${statBox('Dinheiro Total', 'R$ ' + fmt(state.totalEarned), '#22c55e')}
+        ${statBox('Carros Lavados', '🚗 ' + state.carsWashed, '#0ea5e9')}
+        ${statBox('Ganho/Carro', 'R$ ' + fmt(reward), '#06b6d4')}
+        ${statBox('Renda Passiva', 'R$ ' + fmt(perSec) + '/s', '#8b5cf6')}
+        ${statBox('Funcionários', '👷 ' + state.employees, '#f59e0b')}
+        ${statBox('Filiais', '🏢 ' + state.locations, '#ec4899')}
+      </div>
+    </div>
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+      <h3 class="font-semibold text-sm flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Níveis
+      </h3>
+      ${levelTitles.map((title, i) => {
+        const reached = state.totalEarned >= levelThresholds[i];
+        return `<div class="flex items-center gap-2.5 text-xs py-1 ${reached ? '' : 'opacity-40'}">
+          <span class="text-sm">${reached ? '✅' : '🔒'}</span>
+          <span class="font-medium flex-1">${title}</span>
+          <span class="text-[var(--muted-foreground)]">R$ ${fmt(levelThresholds[i])}</span>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function updateHeader() {
+  document.getElementById('moneyDisplay').textContent = `R$ ${fmt(state.money)}`;
+  const perSec = getAutoRate() * getReward();
+  document.getElementById('incomeRate').textContent = perSec > 0 ? `💧 R$ ${fmt(perSec)}/s` : '💧 Clique para lavar!';
+  document.getElementById('washReward').textContent = fmt(getReward());
+
+  let newLevel = 1;
+  for (let i = levelThresholds.length - 1; i >= 0; i--) {
+    if (state.totalEarned >= levelThresholds[i]) { newLevel = i + 1; break; }
+  }
+  if (newLevel !== state.level) {
+    state.level = newLevel;
+    notify(`🎉 Nível ${newLevel} — ${levelTitles[newLevel - 1]}!`, 'milestone');
+  }
+  document.getElementById('levelLabel').textContent = `Nível ${state.level} — ${levelTitles[Math.min(state.level - 1, levelTitles.length - 1)]}`;
+}
+
+// ===================== ACTIONS =====================
+function findFreeSlot() {
+  for (let i = 0; i < state.maxSlots; i++) { if (!state.activeWashes[i]) return i; }
+  return -1;
+}
+function startWash(slot, auto = false) {
+  state.activeWashes[slot] = {
+    progress: 0,
+    speed: state.washSpeed * (auto ? 0.8 : 1),
+    reward: getReward(),
+    auto: auto,
+    emoji: carEmojis[Math.floor(Math.random() * carEmojis.length)],
+  };
+}
+function collectWash(i) {
+  const w = state.activeWashes[i];
+  if (!w || w.progress < 100) return;
+  state.money += w.reward;
+  state.totalEarned += w.reward;
+  state.carsWashed++;
+  state.activeWashes[i] = null;
+}
+function manualWash() {
+  for (let i = 0; i < state.maxSlots; i++) {
+    if (state.activeWashes[i] && state.activeWashes[i].progress >= 100) collectWash(i);
+  }
+  const slot = findFreeSlot();
+  if (slot === -1) { notify('⚠️ Todas as vagas ocupadas!', 'info'); return; }
+  startWash(slot, false);
+  renderSlots();
+}
+
+function buyUpgrade(key) {
+  const def = upgradesDef[key], lvl = state.upgrades[key];
+  const cost = getCost(def.baseCost, def.costMult, lvl);
+  if (state.money >= cost && lvl < def.maxLevel) {
+    state.money -= cost; state.upgrades[key]++;
+    if (def.apply) def.apply(state.upgrades[key]);
+    notify(`⬆️ ${def.icon} ${def.name} → Nv.${state.upgrades[key]}`);
+    renderAll();
+  }
+}
+function buyWorker() {
+  const cost = getCost(staffDef.worker.baseCost, staffDef.worker.costMult, state.employees);
+  if (state.money >= cost && state.employees < staffDef.worker.maxLevel) {
+    state.money -= cost; state.employees++;
+    notify(`👷 Novo lavador contratado! Total: ${state.employees}`);
+    renderAll();
+  }
+}
+function buyManager() {
+  if (!staffDef.manager.currentLevel) staffDef.manager.currentLevel = 0;
+  const lvl = staffDef.manager.currentLevel;
+  const cost = getCost(staffDef.manager.baseCost, staffDef.manager.costMult, lvl);
+  if (state.money >= cost && lvl < staffDef.manager.maxLevel && state.employees >= 1) {
+    state.money -= cost; staffDef.manager.currentLevel++;
+    notify(`👔 Gerente melhorado! Nv.${staffDef.manager.currentLevel}`);
+    renderAll();
+  }
+}
+function buySlot() {
+  const sLvl = state.maxSlots - 2;
+  const cost = getCost(expandDef.slot.baseCost, expandDef.slot.costMult, sLvl);
+  if (state.money >= cost && sLvl < expandDef.slot.maxLevel) {
+    state.money -= cost; state.maxSlots++;
+    notify(`🅿️ Nova vaga! Total: ${state.maxSlots} vagas`);
+    renderAll();
+  }
+}
+function buyLocation() {
+  const lLvl = state.locations - 1;
+  const cost = getCost(expandDef.location.baseCost, expandDef.location.costMult, lLvl);
+  if (state.money >= cost && lLvl < expandDef.location.maxLevel) {
+    state.money -= cost; state.locations++;
+    notify(`🏢 Nova filial! ${state.locations} unidades — ${state.locations}x ganhos!`, 'milestone');
+    renderAll();
+  }
+}
+
+// ===================== TABS =====================
+let currentTab = 'upgrades';
+function switchTab(tab) {
+  currentTab = tab;
+  ['upgrades', 'staff', 'expand', 'stats'].forEach(t => {
+    document.getElementById('content-' + t).classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById('tab-' + t);
+    btn.classList.toggle('active', t === tab);
+    btn.classList.toggle('text-[var(--muted-foreground)]', t !== tab);
+  });
+  markTabDirty();
+  renderTabContent();
+}
+
+let tabDirty = true, lastMoneyTab = -1;
+function markTabDirty() { tabDirty = true; }
+function renderTabContent() {
+  if (!tabDirty && state.money === lastMoneyTab) return;
+  tabDirty = false; lastMoneyTab = state.money;
+  switch(currentTab) {
+    case 'upgrades': renderUpgrades(); break;
+    case 'staff': renderStaff(); break;
+    case 'expand': renderExpand(); break;
+    case 'stats': renderStats(); break;
+  }
+}
+function renderAll() {
+  renderSlots(); markTabDirty(); renderTabContent(); updateHeader();
+}
+
+// ===================== GAME LOOP =====================
+let lastTime = Date.now(), autoAcc = 0;
+function gameLoop() {
+  const now = Date.now(), dt = (now - lastTime) / 1000;
+  lastTime = now;
+  for (let i = 0; i < state.maxSlots; i++) {
+    const w = state.activeWashes[i];
+    if (w && w.progress < 100) {
+      w.progress += w.speed * dt * 8;
+      if (w.progress >= 100) { w.progress = 100; if (w.auto) collectWash(i); }
+    }
+  }
+  const autoRate = getAutoRate();
+  if (autoRate > 0) {
+    autoAcc += autoRate * dt;
+    while (autoAcc >= 1) {
+      autoAcc -= 1;
+      for (let i = 0; i < state.maxSlots; i++) {
+        if (state.activeWashes[i] && state.activeWashes[i].progress >= 100 && state.activeWashes[i].auto) collectWash(i);
+      }
+      const s = findFreeSlot();
+      if (s !== -1) startWash(s, true);
+    }
+  }
+  renderSlots(); updateHeader();
+}
+setInterval(gameLoop, 50);
+setInterval(() => { markTabDirty(); renderTabContent(); }, 2000);
+
+// ===================== SAVE / LOAD =====================
+function saveGame() {
+  try {
+    localStorage.setItem('lavaRapidoTycoon', JSON.stringify({
+      ...state, managerLevel: staffDef.manager.currentLevel || 0, savedAt: Date.now(), version: 2,
+    }));
+  } catch(e) {}
+}
+function loadGame() {
+  try {
+    const data = localStorage.getItem('lavaRapidoTycoon');
+    if (!data) return;
+    const s = JSON.parse(data);
+    if (!s.version || s.version < 2) { localStorage.removeItem('lavaRapidoTycoon'); return; }
+    Object.assign(state, {
+      money: s.money||0, totalEarned: s.totalEarned||0, carsWashed: s.carsWashed||0,
+      washReward: s.washReward||2, washSpeed: s.washSpeed||1, slots: s.slots||2,
+      maxSlots: s.maxSlots||2, employees: s.employees||0,
+      upgrades: s.upgrades||{sponge:0,pressure:0,wax:0,sign:0},
+      locations: s.locations||1, level: s.level||1,
+    });
+    staffDef.manager.currentLevel = s.managerLevel || 0;
+    state.activeWashes = [];
+    for (const [k, d] of Object.entries(upgradesDef)) { if (d.apply) d.apply(state.upgrades[k]); }
+    if (s.savedAt) {
+      const off = Math.min((Date.now() - s.savedAt) / 1000, 3600);
+      const ar = getAutoRate();
+      if (ar > 0 && off > 10) {
+        const earn = ar * getReward() * off * 0.5;
+        state.money += earn; state.totalEarned += earn;
+        const cars = Math.floor(ar * off * 0.5);
+        state.carsWashed += cars;
+        setTimeout(() => notify(`💤 Offline: R$ ${fmt(earn)} (${cars} carros)`, 'info'), 500);
+      }
+    }
+  } catch(e) {}
+}
+setInterval(saveGame, 10000);
+window.addEventListener('beforeunload', saveGame);
+
+// ===================== INIT =====================
+loadGame();
+renderAll();
+</script>
+</body>
+</html>
